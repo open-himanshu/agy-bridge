@@ -29,7 +29,7 @@ import time
 import uuid
 
 SERVER_NAME = "antigravity-bridge"
-SERVER_VERSION = "0.6.2"
+SERVER_VERSION = "0.7.0"
 
 WAIT_SECONDS = float(os.environ.get("AGY_BRIDGE_WAIT", "40"))
 JOB_TIMEOUT = float(os.environ.get("AGY_BRIDGE_TIMEOUT", "1800"))  # hard kill
@@ -58,6 +58,12 @@ RUNNER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "agy_runner.py
 USE_SESSIONS = os.environ.get("AGY_BRIDGE_USE_SESSIONS", "1") != "0"
 SESSIONS_FILE = os.environ.get("AGY_BRIDGE_SESSION_FILE", "").strip() or os.path.join(
     os.path.dirname(os.path.abspath(__file__)), "sessions.json")
+# If the last call of a folder's session used more than this many tokens, the next call starts a
+# fresh session (a resumed session re-sends its whole history). 0 disables. STATUS.md carries the context.
+try:
+    ROTATE_TOKENS = int(os.environ.get("AGY_BRIDGE_ROTATE_TOKENS", "80000"))
+except ValueError:
+    ROTATE_TOKENS = 80000
 CONV_RE = re.compile(r"^[0-9A-Za-z-]{8,64}$")
 SESS_LOCK = threading.Lock()
 MODEL_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 ._()/:+-]{0,80}$")
@@ -134,12 +140,22 @@ def get_session(cwd):
     return cid if isinstance(cid, str) and CONV_RE.match(cid) else None
 
 
-def set_session(cwd, cid):
+def get_session_tokens(cwd):
+    with SESS_LOCK:
+        entry = _load_sessions().get(_session_key(cwd))
+    tokens = entry.get("tokens") if isinstance(entry, dict) else None
+    return tokens if isinstance(tokens, int) else None
+
+
+def set_session(cwd, cid, tokens=None):
     if not (isinstance(cid, str) and CONV_RE.match(cid)):
         return
     with SESS_LOCK:
         data = _load_sessions()
-        data[_session_key(cwd)] = {"id": cid, "updated": time.strftime("%Y-%m-%d %H:%M:%S")}
+        entry = {"id": cid, "updated": time.strftime("%Y-%m-%d %H:%M:%S")}
+        if isinstance(tokens, int):
+            entry["tokens"] = tokens
+        data[_session_key(cwd)] = entry
         try:
             _save_sessions(data)
         except OSError as exc:
@@ -302,7 +318,7 @@ def _runner_visible(job):
                                "one was started. agy does NOT remember earlier tasks this time.\n" % resume_id[:8]])
         return _runner_visible(job)
     if cid and stream and job.get("sessions_active") and job["state"] in ("done", "failed"):
-        set_session(job["cwd"], cid)
+        set_session(job["cwd"], cid, status.get("tokens") if status else None)
     if not (stream and job.get("sessions_active")):
         label = "off"
     elif not cid:
@@ -312,7 +328,9 @@ def _runner_visible(job):
     elif resume_id:
         label = "%s NEW (agy did not continue %s)" % (cid[:8], resume_id[:8])
     else:
-        label = "%s new%s" % (cid[:8], " (after a failed resume)" if job.get("retried") else "")
+        label = "%s new%s" % (cid[:8], " (after a failed resume)" if job.get("retried") else
+                             (" (auto-rotated: last call used %s tokens)" % format(job["rotated"], ",")
+                              if job.get("rotated") else ""))
     job["session_label"] = label
 
 
@@ -396,6 +414,14 @@ def tool_start(args):
                        and os.environ.get("AGY_BRIDGE_STREAM", "1") != "0")
     if sessions_active and args.get("new_session"):
         forget_session(cwd)
+    rotated = None
+    if sessions_active and not args.get("new_session") and ROTATE_TOKENS > 0:
+        last = get_session_tokens(cwd)
+        if last is not None and last > ROTATE_TOKENS:
+            forget_session(cwd)
+            rotated = last
+            task += ("\n\n[bridge note] This is a fresh agy session (the previous one had grown too large). "
+                     "Earlier work in this folder is summarised in STATUS.md if it exists: read it first.")
     resume_id = get_session(cwd) if sessions_active and not args.get("new_session") else None
     cmd = [agy, "--mode", mode]
     model = (args.get("model") or "").strip()
@@ -417,10 +443,14 @@ def tool_start(args):
         "model": model,
         "sessions_active": sessions_active,
         "resume_id": resume_id,
+        "rotated": rotated,
         "attempt": 1,
         "cwd": cwd,
         "state": "running",
-        "output": [],
+        "output": ([
+            "NOTE: the previous agy session for this folder used %s tokens in its last call (limit %s), so a "
+            "NEW session was started automatically. agy was told to read STATUS.md for earlier work.\n"
+            % (format(rotated, ","), format(ROTATE_TOKENS, ","))] if rotated else []),
         "started": time.time(),
     }
     with LOCK:
@@ -463,7 +493,8 @@ def _guidance(platform=None):
                  "git commands); anything else is auto-denied. Reading and editing files needs no shell command.")
     notes.append("agy keeps ONE conversation per project folder, so it remembers earlier tasks there: do not "
                  "repeat background. Pass new_session=true to start fresh (for example when tokens per call "
-                 "have grown very large or agy seems confused), and write key decisions to PLAN.md so nothing is lost.")
+                 "have grown very large or agy seems confused), and write key decisions to PLAN.md so nothing is lost. "
+                 "The bridge also starts a fresh session by itself when the last call used over ~80K tokens.")
     notes.append("When a task changes files, end it by having agy update STATUS.md in the project folder "
                  "(done / remaining / next step, at most 10 lines), so the work can continue after any "
                  "limit, whether the user continues in agy by hand or Claude picks it up later.")

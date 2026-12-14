@@ -28,11 +28,11 @@ def say(text=""):
     print(text, flush=True)
 
 
-def write_status(jobdir, state, returncode, conversation_id=None):
+def write_status(jobdir, state, returncode, conversation_id=None, tokens=None):
     tmp = os.path.join(jobdir, "status.json.tmp")
     with open(tmp, "w", encoding="utf-8") as fh:
         json.dump({"state": state, "returncode": returncode, "ended": time.time(),
-                   "conversation_id": conversation_id}, fh)
+                   "conversation_id": conversation_id, "tokens": tokens}, fh)
     os.replace(tmp, os.path.join(jobdir, "status.json"))
 
 
@@ -71,6 +71,7 @@ class StreamState:
         self.activity_header = False
         self.tokens = 0
         self.conversation_id = None
+        self.total_tokens = None
 
     def handle(self, raw):
         """Returns (window_lines, log_lines) for one raw output line."""
@@ -140,6 +141,8 @@ class StreamState:
         denied = res.get("denied_actions") or []
         usage = res.get("usage") or {}
         total = usage.get("total_tokens", self.tokens)
+        if isinstance(total, int):
+            self.total_tokens = total
         window = ["", " RESULT: status=%s, turns=%s, tokens=%s, %.1fs" % (
             res.get("status", "?"), res.get("num_turns", "?"),
             format(total, ",") if isinstance(total, int) else total,
@@ -246,7 +249,8 @@ def main():
     rc = proc.poll()
     state = "stopped" if stopped else ("done" if rc == 0 else "failed")
     write_status(jobdir, state, rc if rc is not None else -1,
-                 state_obj.conversation_id if state_obj else None)
+                 state_obj.conversation_id if state_obj else None,
+                 state_obj.total_tokens if state_obj else None)
 
     say()
     say("-" * 70)

@@ -84,7 +84,7 @@ settings are not touched.
 
 Sessions need the visible/stream mode (`--visible`). The ids are kept in `sessions.json` next to the bridge
 (outside your project root; it is git-ignored). Ask Claude for a fresh start with `new_session=true`, or delete
-`sessions.json`. Context can grow with every task, so watch `tokens=` in `[agy stats]`.
+`sessions.json`. Context can grow with every task, so watch `tokens=` in `[agy stats]`. A resumed session re-sends its history, so a very large session is expensive: when the last call of a folder used over 80K tokens (configurable) the bridge starts a fresh session automatically; `STATUS.md` carries the context over.
 
 ## Continuing by hand (when Claude is out of tokens)
 
@@ -125,6 +125,7 @@ running the whole thing in a VM or a dedicated user account.
 | `AGY_BRIDGE_CLOSE_DELAY` | Seconds the window stays after a job (default 20) |
 | `AGY_BRIDGE_STREAM` | `0` disables `--output-format stream-json` (also disables sessions) |
 | `AGY_BRIDGE_USE_SESSIONS` | `0` disables per-folder sessions |
+| `AGY_BRIDGE_ROTATE_TOKENS` | If a folder's last call used more tokens than this (default 80000), the next call starts a fresh session and tells agy to read `STATUS.md`; `0` disables |
 | `AGY_BRIDGE_SESSION_FILE` | Where session ids are stored (default `sessions.json` next to the bridge) |
 | `AGY_BRIDGE_MODE` | Default agy mode (`accept-edits`) |
 | `AGY_BRIDGE_ALLOW_AUTO` | `1` lets Claude request `--mode auto` (unavailable on some accounts) |
