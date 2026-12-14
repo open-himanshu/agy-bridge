@@ -86,6 +86,23 @@ Sessions need the visible/stream mode (`--visible`). The ids are kept in `sessio
 (outside your project root; it is git-ignored). Ask Claude for a fresh start with `new_session=true`, or delete
 `sessions.json`. Context can grow with every task, so watch `tokens=` in `[agy stats]`.
 
+## Continuing by hand (when Claude is out of tokens)
+
+The bridge and `agy` share one conversation per project folder. To carry on yourself with full context:
+
+```powershell
+python agy_continue.py "C:\Users\<you>\Projects\my-project"   # or run it from inside the project folder
+python agy_continue.py --list                                    # all saved project sessions
+```
+
+This opens an interactive agy window on the same conversation, where you approve commands yourself. Close the
+bridge's job window first (do not use one conversation from two places at once). Claude's next task in that folder
+resumes the same conversation, so agy still remembers what you did. Claude is also asked to keep a short
+`STATUS.md` (done / remaining / next step) in the project, which survives any limit.
+
+Note: conversations started through the bridge are stored by the CLI; they are not guaranteed to appear in the
+Antigravity desktop app's own conversation list.
+
 ## Safety model
 
 What the bridge enforces: agy runs only inside `--root`; agy's stdin is closed; the mode is whitelisted

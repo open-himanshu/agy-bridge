@@ -29,7 +29,7 @@ import time
 import uuid
 
 SERVER_NAME = "antigravity-bridge"
-SERVER_VERSION = "0.6.1"
+SERVER_VERSION = "0.6.2"
 
 WAIT_SECONDS = float(os.environ.get("AGY_BRIDGE_WAIT", "40"))
 JOB_TIMEOUT = float(os.environ.get("AGY_BRIDGE_TIMEOUT", "1800"))  # hard kill
@@ -464,6 +464,9 @@ def _guidance(platform=None):
     notes.append("agy keeps ONE conversation per project folder, so it remembers earlier tasks there: do not "
                  "repeat background. Pass new_session=true to start fresh (for example when tokens per call "
                  "have grown very large or agy seems confused), and write key decisions to PLAN.md so nothing is lost.")
+    notes.append("When a task changes files, end it by having agy update STATUS.md in the project folder "
+                 "(done / remaining / next step, at most 10 lines), so the work can continue after any "
+                 "limit, whether the user continues in agy by hand or Claude picks it up later.")
     notes.append("Every agy call has a large token overhead (observed roughly 15K-30K+ tokens, it varies), "
                  "so put related steps into ONE task instead of many small calls.")
     return " ".join(notes)
