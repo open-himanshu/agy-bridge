@@ -1,0 +1,6 @@
+# local state and caches - never commit
+sessions.json
+sessions.json.tmp
+__pycache__/
+*.pyc
+*.bak-*

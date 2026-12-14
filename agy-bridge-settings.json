@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "allow": [
+      "command(regex:(pwd|ls|dir|Get-Location|Get-ChildItem)( (-[A-Za-z]+|\\.|(?:[\\w*][\\w.*-]*|\\.[\\w*][\\w.*-]*)(?:/(?:[\\w*][\\w.*-]*|\\.[\\w*][\\w.*-]*))*))*)",
+      "command(regex:git (status|diff|log)( (--oneline|--stat|--cached|--staged|--name-only|--name-status|--short|--graph|--no-color|-\\d+|-n|-s|HEAD(~\\d+)?|(?:\\w[\\w.-]*|\\.\\w[\\w.-]*)(?:/(?:\\w[\\w.-]*|\\.\\w[\\w.-]*))*))*)",
+      "command(regex:git add (-A|\\.|(?:\\w[\\w.-]*|\\.\\w[\\w.-]*)(?:/(?:\\w[\\w.-]*|\\.\\w[\\w.-]*))*)( (?:\\w[\\w.-]*|\\.\\w[\\w.-]*)(?:/(?:\\w[\\w.-]*|\\.\\w[\\w.-]*))*)*)",
+      "command(regex:git commit (--no-verify )?-m (\"[\\w .,:/()-]+\"|'[\\w .,:/()-]+'))"
+    ],
+    "deny": [
+      "command(regex:[\\s\\S]*\\b(rm|del|rmdir|Remove-Item|curl|wget|Invoke-WebRequest|Invoke-RestMethod|iwr|irm|sudo|shutdown|taskkill)\\b[\\s\\S]*)",
+      "command(regex:(git add|git diff|git log|ls|dir|Get-ChildItem)[\\s\\S]*(\\.env|\\.ssh|id_rsa)[\\s\\S]*)"
+    ]
+  }
+}
